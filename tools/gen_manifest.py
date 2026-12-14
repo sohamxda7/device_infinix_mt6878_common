@@ -9,6 +9,13 @@
 # --seed must be byte-equal to `git show HEAD:<that file>` of a CLEAN device repo (both phases). The class of the recovery binary line is forced to recovery-binary.
 # The FIRST FINAL pins the recovery binary after the reviewer read the phase-1 summary; whether a phone test passed is recorded separately in the device repo's ATTESTATION file.
 # There is no --ignore-pins and no way to write FINAL in one step.
+# Reseed (the step BEFORE a build that changes the ramdisk of a device that already has a FINAL; this is the only way a FINAL feeds a regeneration):
+#   gen_manifest.py --reseed-from-final MANIFEST --out NEWSEED [--pending path]...
+#            MANIFEST must be a FINAL, byte-equal to `git show HEAD:<file>` of a CLEAN device repo (the committed, reviewed FINAL). Writes NEWSEED = the same rows with
+#            `#! STATUS SEED` and `#! RESEEDED-FROM-FINAL <sha256 of that FINAL>`; each --pending path (a pinned regular file) loses its sha256 and becomes `pending`.
+#            --out must be a new path: nothing is ever overwritten, and a FINAL is never changed in place (the operator replaces MANIFEST by hand, so git shows FINAL -> SEED).
+#            Phase 1 and 2 above then run unchanged (a SEED, a record with MANIFEST_STATUS=SEED); every row that differs from the reviewed FINAL is still listed and explained.
+#            Without this flag a FINAL is refused as before.
 # Test-only mode (the self-tests): gen_manifest.py CPIO --seed-from-synthetic --variable V --out M [--status SEED|FINAL] [--header 'k v']... [--pending path]...
 #   [--reference OLD]. It writes `#! GENERATED synthetic`; a FINAL written this way carries placeholder review headers and must never be committed.
 import hashlib, importlib.util, os, re, subprocess, sys, tempfile
@@ -86,6 +93,38 @@ def summary(cf, rec, dd, ents, base_names, base_ents):
         for s in strs: print("      string: " + s)
 
 
+def reseed(argv):
+    cf = load_checker()
+    a = argv[1:]
+    src, out, pend = None, None, []
+    while a:
+        k = a.pop(0)
+        if k == "--reseed-from-final" and a and src is None: src = a.pop(0)
+        elif k == "--out" and a and out is None: out = a.pop(0)
+        elif k == "--pending" and a: pend.append(a.pop(0))
+        else: die("bad argument %s" % k, 2)
+    if not src or not out: die("usage: --reseed-from-final MANIFEST --out NEWSEED [--pending path]...", 2)
+    text = open(src, encoding="utf-8").read()
+    try: hdr, ents = cf.parse_manifest(text)
+    except ValueError as e: die("%s: %s" % (src, e))
+    if hdr["STATUS"] != "FINAL": die("%s is not a FINAL: only a FINAL is reseeded (a SEED is already the input of phase 1)" % src)
+    if "GENERATED" in hdr: die("%s carries a GENERATED header: the test-only generator's output is never reseeded" % src)
+    seed_bind(src, text)                                               # the FINAL is the committed one of a clean device repo, not an arbitrary file
+    for p in pend:
+        if p not in ents or ents[p][0] != "f" or ents[p][4] != "pin": die("--pending %s: not a pinned regular file of the manifest" % p)
+    if os.path.exists(out) or os.path.islink(out): die("%s exists: a manifest is never overwritten (write NEWSEED to a new path, then replace MANIFEST by hand)" % out)
+    fsha = hashlib.sha256(text.encode()).hexdigest()
+    rows = ["#! STATUS SEED", "#! RESEEDED-FROM-FINAL %s" % fsha]
+    for ln in text.split("\n"):
+        if not ln or ln.startswith("#"): continue
+        t = ln.split("\t")
+        if t[0] in pend: t[4], t[5] = "-", "pending"
+        rows.append("\t".join(t))
+    with open(out, "x", encoding="utf-8") as f: f.write("\n".join(rows) + "\n")
+    print("wrote SEED %s: %d entries, %d pending, reseeded from the FINAL %s" % (out, len(ents), len(pend), fsha[:16]))
+    return 0
+
+
 def synthetic(argv):
     cf = load_checker()
     a = argv[1:]
@@ -116,6 +155,7 @@ def synthetic(argv):
 
 def main(argv):
     if "--seed-from-synthetic" in argv: return synthetic(argv)
+    if "--reseed-from-final" in argv: return reseed(argv)
     a = argv[1:]
     if "--" not in a or not a or a[0].startswith("-"):
         print(__doc__, file=sys.stderr); return 2
