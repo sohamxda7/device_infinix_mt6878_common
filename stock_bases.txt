@@ -1,0 +1,21 @@
+# stock_bases.txt: the ONE table of known stock vendor_boot bases (read by tools/build.sh, tools/make_image.sh and the exact-manifest gate).
+# Columns: <device> <firmware> <sha256 of the stock vendor_boot> <path relative to that device repo's root>
+# A device appears once per firmware it is built for. No other file may repeat a hash from here (device.conf files only name <device> and <fw>).
+# Rule: one row = one phone model. A hash shared by two devices is refused by the scripts (the stock bases differ per model: the
+# Note 50x vendor_boot has the same layout and header but a different platform fragment and different modules).
+# FORBIDDEN_BASE <sha256>: a file ban. A stock vendor_boot with this sha256 is refused as a base, whatever row names it.
+# 8e57dff8... is the Note 50s 5G+ (X6870) 16.2 vendor_boot (older firmware): never use it, on either phone. It is NOT the current 50x base (f2b75551..., 160SP03).
+FORBIDDEN_BASE 8e57dff8f7eeb17e0474c58359f8e55794c3722f57c223b90bb461bb00fb19e7
+x6870_h781   160SP03   029a68f0260686641d387eda6716a9239d9d827352c80c2a43dbec7e4bc0dce2   prebuilt/vendor_boot-160SP03.img
+x6857b_h782  160SP03   f2b7555168c6b153ec806137c509497e901bc600fd708fb87638a5bfc96e00bc   prebuilt/vendor_boot-160SP03.img
+# NOT_BASE <device> <sha256> <what it is>: a vendor_boot that is known and must NEVER be the base of <device>: the other phone's file, an older
+# firmware, or the banned 16.2 file. Every device lists every known foreign or old sha256; make_image.sh and build.sh refuse such a base and
+# name the phone it belongs to. A hash named here is never a row of the same device.
+NOT_BASE x6870_h781  f2b7555168c6b153ec806137c509497e901bc600fd708fb87638a5bfc96e00bc  Note 50x (X6857B) 160SP03: the OTHER phone
+NOT_BASE x6870_h781  353421421fdd4169d80760db23c6ec5220dd8d9123ed0378206d9674c80b10e1  Note 50x (X6857B) older firmware 150: the OTHER phone
+NOT_BASE x6870_h781  9102d742004ef64d48ca465b5c0ba2f48d2fbb3da9300d9840e287b9612a5e5d  Note 50s 5G+ (X6870) 150SP06: older firmware, not a base
+NOT_BASE x6870_h781  8e57dff8f7eeb17e0474c58359f8e55794c3722f57c223b90bb461bb00fb19e7  Note 50s 5G+ (X6870) 16.2: BANNED
+NOT_BASE x6857b_h782 029a68f0260686641d387eda6716a9239d9d827352c80c2a43dbec7e4bc0dce2  Note 50s 5G+ (X6870) 160SP03: the OTHER phone
+NOT_BASE x6857b_h782 9102d742004ef64d48ca465b5c0ba2f48d2fbb3da9300d9840e287b9612a5e5d  Note 50s 5G+ (X6870) 150SP06: the OTHER phone
+NOT_BASE x6857b_h782 8e57dff8f7eeb17e0474c58359f8e55794c3722f57c223b90bb461bb00fb19e7  Note 50s 5G+ (X6870) 16.2: BANNED (never a base)
+NOT_BASE x6857b_h782 353421421fdd4169d80760db23c6ec5220dd8d9123ed0378206d9674c80b10e1  Note 50x (X6857B) older firmware 150: not a base
