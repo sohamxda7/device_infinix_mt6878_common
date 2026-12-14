@@ -76,7 +76,6 @@ If a build is killed hard, remove `out/.ofox_build.lock` and reverse the patches
 
 - Format Data (refused safely; use factory reset in Android)
 - Zip install (untested), ADB sideload
-- "Install Recovery Ramdisk" is refused (the button is still shown)
 - Other-slot writes (slot switch, flash to both slots, OTA/payload zips) are disabled by design; for a GSI use DSU or the stock recovery's fastbootd
 
 ## Credits
