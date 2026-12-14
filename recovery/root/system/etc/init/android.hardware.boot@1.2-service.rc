@@ -1,0 +1,12 @@
+# Intentionally emptied by this device tree. Shadow file.
+#
+# OrangeFox's AB_OTA_UPDATER packaging installs bootable/recovery/etc/init/android.hardware.boot@1.2-service.rc (build rule
+# bootable/recovery/etc/Android.mk:134-139) at system/etc/init/. That rc defines `service boot-hal-1-2` with three
+# `interface android.hardware.boot@1.x::IBootControl default` lines, i.e. a lazy HAL that hwservicemanager starts on the first
+# getService(). This phone has no HIDL boot implementation library, so the service exits 1 and init restarts it every 5 s.
+# We ship an EMPTY file at the same path in the device tree's recovery/root; the AOSP recovery image rule copies recovery/root
+# over the module output last (build/make/core/Makefile:2816), so this file wins. Boot control therefore
+# stays ABSENT: every client lookup returns null and fails closed. The 1.0 and 1.1 rc files stay:
+# `disabled`, no interface line, never started.
+#
+# DO NOT add any `service`, `interface` or `on` stanza here. It must stay empty.

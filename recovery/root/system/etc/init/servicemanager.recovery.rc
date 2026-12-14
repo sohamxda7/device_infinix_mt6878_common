@@ -1,0 +1,18 @@
+# Intentionally emptied by this device tree. Shadow file.
+#
+# frag0 (the preserved stock Android 14 PLATFORM fragment) ships
+#   system/etc/init/servicemanager.recovery.rc  ->  `service servicemanager`.
+# The recovery ships its OWN servicemanager at a DIFFERENT path
+#   system/etc/init/servicemanager.rc           ->  `service servicemanager`
+#   (bootable/recovery/etc/init/servicemanager.rc).
+# init parses every *.rc in system/etc/init, so without this shadow BOTH files declare
+# `service servicemanager`, a duplicate. This is NON-FATAL: init logs "ignored duplicate definition of
+# service" and keeps the first-parsed one; `servicemanager.rc` (recovery) sorts before
+# `servicemanager.recovery.rc` (frag0), so the recovery's already wins even WITHOUT this shadow. The
+# empty shadow (last-writer-wins, frag1 after frag0) makes it unambiguous, at zero cost.
+#
+# SAFE: this does NOT remove servicemanager. The recovery's own servicemanager.rc (a different
+# filename) is untouched, so binder comes up and FBE/metadata decrypt still work. This mirrors the
+# boot-HAL / health-HAL / plpath shadows.
+#
+# DO NOT add any `service` or `on` stanza here. It must stay empty.

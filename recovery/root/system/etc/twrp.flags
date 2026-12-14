@@ -1,0 +1,41 @@
+# /etc/twrp.flags - Infinix MT6878 phones (common; equal on both analysed MT6878 phones) - OrangeFox fox_14.1 supplementary flags
+# ---------------------------------------------------------------------------
+# Companion to recovery.fstab (AOSP 5-column). Lives under system/etc/ (NOT a real /etc dir, which would
+# shadow frag0's /etc -> /system/etc symlink). Differences from a stock TWRP flags file:
+#  - /boot, /init_boot and /vendor_boot carry `slotselect` (release 2: ONE image for both slots). The by-name path is the
+#    UNSUFFIXED name; OrangeFox appends ro.boot.slot_suffix (partitionmanager.cpp Get_Active_Slot_Suffix) to it, so every
+#    Backup / Restore / Install Image row targets the slot the phone is RUNNING. The other slot is never named here.
+#  - /vendor_boot is the exact upstream name on purpose. With that name present, upstream OrangeFox has
+#    code that writes the OTHER slot or BOTH slots: Flash_Current_Twrp (twrpRepacker.cpp:324-372, auto-reflash after a zip,
+#    the reflash button, ORS), "Install Recovery Ramdisk" and Advanced > Repack (partitionmanager.cpp:3025-3041,
+#    twrpRepacker.cpp:257-272) and tw_flash_both_slots (gui/action.cpp). OF_NO_REFLASH_CURRENT_ORANGEFOX (vendorsetup.sh) does NOT
+#    close all of them. They are closed by CUSTOM patch 0003 (patches/bootable_recovery/0003-recovery-no-other-slot-writes.patch)
+#    together with the BoardConfigCommon.mk PREPARE seds (slot switch hidden: reboot.xml NO_SLOT_SWITCH; "flash to both slots" box
+#    hidden: install.xml NO_BOTH_SLOTS). Install Image and Restore of the ACTIVE slot remain, by design.
+#  - Display names: /boot is hardcoded "Boot" (partition.cpp:545/597) and /init_boot gets the built-in name "Init Boot"
+#    (partition.cpp:601-602), so they need no display=. /vendor_boot has no built-in name, so it gets display="Vendor Boot".
+#  - dtbo stays absent (it carries the MediaTek anti-rollback certificate); vbmeta* stay absent.
+#  - /data has no wipeingui=0: wipe is an original OrangeFox feature.
+#  - /metadata: backup=0 ONLY (Backup lists it only if Can_Be_Backed_Up, partitionmanager.cpp:2925; a
+#    restored old /metadata would replace the /data key directory). No wipe/format flag. Syntax parsed by
+#    partitionmanager.cpp:364-418, partition.cpp:652-663 (flags= prefix, v1 flags).
+#  - /misc: BCB only. Never backed up, flashed or restored.
+# No sensitive partition (imei / nvram / nvdata / nvcfg / protect1 / protect2 / persist / proinfo / seccfg / frp /
+# efuse / otp / tee / para / boot_para / tranfs / vbmeta*) may ever appear here or in recovery.fstab.
+# tools/make_image.sh refuses an image whose twrp.flags does not have exactly this slotselect shape.
+# ---------------------------------------------------------------------------
+
+# Mountable file systems (logicals are erofs = read-only; backup forced off).
+/system       erofs  system                            flags=display="System";backup=0
+/vendor       erofs  vendor                            flags=display="Vendor";backup=0
+/data         f2fs   /dev/block/by-name/userdata       flags=display="Data";backup=1
+/metadata     f2fs   /dev/block/by-name/metadata       flags=backup=0
+
+# /misc: BCB only. Never backed up, flashed or restored.
+/misc         emmc   /dev/block/by-name/misc           flags=display="Misc";backup=0;flashimg=0;fsflags=ro
+
+# Slot-selected image partitions: unsuffixed by-name path + `slotselect` (see the header). Restore / Install Image therefore act on
+# the running slot only (Backup_Name is the mount point, not the slot).
+/boot         emmc   /dev/block/by-name/boot         flags=slotselect;backup=1;flashimg=1
+/init_boot    emmc   /dev/block/by-name/init_boot    flags=slotselect;backup=1;flashimg=1
+/vendor_boot  emmc   /dev/block/by-name/vendor_boot  flags=slotselect;display="Vendor Boot";backup=1;flashimg=1

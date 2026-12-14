@@ -1,0 +1,57 @@
+# init.recovery.mt6878.rc — Infinix MT6878 phones (common) — OrangeFox
+# ---------------------------------------------------------------------------
+# Replaces the stock init.recovery.mt6878.rc, which lives in the RECOVERY fragment this image replaces, so
+# the device init that the recovery still needs must be restored. Of the stock file only the USB gadget
+# setup required for adb / MTP / sideload is kept. The sys.usb.controller line below must survive into
+# the merged root. The MTP block at the end is added for OrangeFox.
+#
+# Deliberately OMITTED vs stock, each for a reason:
+#   * `import /init.recovery.project.rc` — that file is in the replaced fragment; importing a missing
+#     file is non-fatal, but this file stays self-contained.
+#   * `exec ... /system/bin/mtk_plpath_utils` and the mtk-plpath-utils.rc service (shadowed by an empty
+#     file) — their ONLY job is the preloader_raw / bootloader1-2 / boot0 symlinks. The recovery never
+#     needs those, and NOT creating them keeps it structurally away from the preloader/bootloader
+#     partitions. The by-name links the recovery DOES need (/data, /metadata, super, boot, vendor_boot,
+#     dtbo) come from ueventd + the GPT, not from mtk_plpath_utils.
+#
+# Do not add HAL services here (that reintroduces the duplicate-HAL bootloop). The Trustonic TEE services live in
+# system/etc/init/trustonic_keymint.recovery.rc.
+
+on init
+    setprop sys.usb.configfs 1
+    setprop sys.usb.controller "11201000.usb0"
+    # Haptics: the LED-class regulator-vibrator has trigger [none] in recovery, so
+    # /sys/class/leds/vibrator/{activate,duration} do not exist. Android's init.rc sets trigger=transient
+    # `on init`. The recovery never writes `state`, and with state=0 every activation would hold the motor
+    # OFF, so set state=1 as Android's HAL does. Writes are non-fatal if the node is missing.
+    # ledtrig-transient is built in.
+    write /sys/class/leds/vibrator/trigger "transient"
+    write /sys/class/leds/vibrator/state "1"
+
+# FunctionFS MTP next to adb. fox_14.1 etc/init.rc has the configfs gadget with ffs.adb/ffs.fastboot but
+# no ffs.mtp and no `mtp,adb` binding, so without this block Enable_MTP drops USB.
+# Used only after Mount > Enable MTP or MTP auto start.
+on fs && property:sys.usb.configfs=1
+    mkdir /config/usb_gadget/g1/functions/ffs.mtp
+    mkdir /dev/usb-ffs/mtp 0770 root root
+    mount functionfs mtp /dev/usb-ffs/mtp rmode=0770,fmode=0660,uid=0,gid=0
+    # The stock MS OS descriptor lines (vendor init.mt6878.usb.rc:13,24,37,38,40), copied verbatim so a
+    # Windows PC binds its MTP driver. Runs before any UDC bind (same `on fs` trigger, after init.rc's
+    # gadget setup); a Linux host never asks for these descriptors. init `write` failures are logged,
+    # never fatal.
+    write /config/usb_gadget/g1/os_desc/use 1
+    write /config/usb_gadget/g1/functions/ffs.mtp/os_desc/interface.MTP/compatible_id "MTP"
+    write /config/usb_gadget/g1/os_desc/b_vendor_code 0x1
+    write /config/usb_gadget/g1/os_desc/qw_sign "MSFT100"
+    symlink /config/usb_gadget/g1/configs/b.1 /config/usb_gadget/g1/os_desc/b.1
+
+on property:sys.usb.config=none && property:sys.usb.configfs=1
+    rm /config/usb_gadget/g1/configs/b.1/f2
+
+on property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
+    write /config/usb_gadget/g1/idProduct 0x4EE2
+    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "mtp_adb"
+    symlink /config/usb_gadget/g1/functions/ffs.mtp /config/usb_gadget/g1/configs/b.1/f1
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f2
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
+    setprop sys.usb.state ${sys.usb.config}

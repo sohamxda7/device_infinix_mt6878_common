@@ -1,0 +1,14 @@
+# Intentionally emptied by this device tree. Shadow file.
+#
+# This path exists as a non-empty Android 14 service file inside the preserved stock vendor_boot
+# PLATFORM fragment (frag0). An EMPTY file is shipped at the exact same path
+# (system/etc/init/android.hardware.health-service.example_recovery.rc) in the recovery fragment
+# (frag1). Last-writer-wins (frag1 after frag0) makes this empty file win, so the stock Android 14
+# health HAL service is not declared twice.
+#
+# Defensive hygiene, not brick-critical: a duplicate `service` is non-fatal (init logs "ignored
+# duplicate definition" and continues). frag0's health HAL is `vendor.health-default` (AIDL); the
+# recovery's is `health-hal-2-x` (HIDL): different names, no collision, and neither is `critical`.
+# The empty shadow is kept as zero-cost hygiene.
+#
+# DO NOT add any `service` or `on` stanza here. It must stay empty.

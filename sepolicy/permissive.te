@@ -1,0 +1,45 @@
+# permissive.te - Infinix MT6878 phones (common; first written for the Note 50s 5G+) - OrangeFox recovery
+# ---------------------------------------------------------------------------
+# Primary permissive mechanism (see BoardConfigCommon.mk SELinux block). The recovery image gets a freshly built
+# monolithic /sepolicy that DOES fold in BOARD_SEPOLICY_DIRS: Makefile:2449-2468 (recovery_sepolicy) -> se_policy_binary
+# sepolicy.recovery <- recovery_sepolicy.cil <- recovery_sepolicy.conf (se_build_files)
+# <- system/sepolicy/Android.mk:83-84 (BOARD_SEPOLICY_DIRS -> BOARD_VENDOR_SEPOLICY_DIRS).
+# So these `permissive` statements compile into the recovery fragment's /sepolicy that the recovery loads
+# via OpenMonolithicPolicy (selinux.cpp:470). The stock platform fragment is a user build; this build is eng
+# (ro.build.type=eng). Whether the built /sepolicy is globally permissive was not isolated (every avc denial in the
+# run-2 dmesg shows permissive=1); per-domain permissive is the explicit lever, and this .te is it.
+# A fallback is magiskpolicy at repack time (tools/repack_vendor_boot.py --magiskpolicy), only needed if
+# the built policy proves enforcing (check with `seinfo --permissive`); magiskpolicy is NOT in-tree, so
+# source it externally in that case.
+#
+# NOTE: a `permissive` statement for a type the recovery policy does not define is a BUILD error (not a
+# brick). If the build rejects a line here, drop that line.
+# NEVER add neverallow exceptions, allow rules, or any .cil here.
+#
+# Domain list = the recovery-critical set, with `kernel` included.
+# ---------------------------------------------------------------------------
+
+# Core recovery / init
+permissive recovery;
+permissive init;
+permissive vendor_init;
+permissive kernel;
+permissive toolbox;
+permissive shell;
+permissive adbd;
+
+# Storage / decrypt (FBE v2 + metadata-crypto on /data)
+permissive vold;
+
+# Keystore / gatekeeper HALs needed to unwrap the FBE key
+permissive hal_keymint_default;
+permissive hal_keymaster_default;
+permissive hal_gatekeeper_default;
+
+# A/B slot + health + OTA engine (recovery touches bootctl/health)
+permissive hal_bootctl_default;
+permissive hal_health_default;
+permissive update_engine;
+
+# fastbootd userspace-fastboot mode
+permissive fastbootd;
