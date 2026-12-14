@@ -1,0 +1,12 @@
+# Build output and local files
+out/
+*.img
+*.swp
+*~
+
+# Python and patch leftovers
+__pycache__/
+*.pyc
+*.orig
+*.rej
+*.bak
