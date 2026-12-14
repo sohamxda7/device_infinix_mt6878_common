@@ -1,0 +1,15 @@
+# SAFETY_FILES.sha256: sha256 of the common recovery/root files that make the recovery safe (rc/vintf SHADOWS of stock boot/health HAL services,
+# the plpath rc, the USB init rc). Format: "<sha256>  <path inside the ramdisk>". tools/make_image.sh requires every path in the built
+# recovery ramdisk to have exactly this content: a device repo that lists its recovery/root LAST can silently replace a common file of the
+# same path (build/make core/Makefile:2752-2753, last dir wins), e.g. re-enable the stock boot HAL that could set the active slot.
+# After an intended change of one of these files regenerate its line by hand (sha256sum recovery/root/<path>) and review the diff.
+ba6969b21145a683aae42417d780f4d47a1b391fed5bc65829090aeef9c41f2e  system/etc/init/android.hardware.boot@1.2-service.rc
+4d7f5cc29e717aaa19472f5a06acb257510d2142e37c87c900def2fdbf2787ab  system/etc/init/android.hardware.boot-service.mtk_recovery.rc
+66fe2df017f7ec8f96b17d6f578d70496711814898249af04e7229b28ef752cb  system/etc/init/android.hardware.health-service.example_recovery.rc
+cee8ca575002af8ffe53e1f01d368806fefd83b7d1c13dd76ac80f056f846bae  system/etc/init/mtk-plpath-utils.rc
+cf354429823c9ed77b699c8456270ec00de92177060aa68485b8e5624f065509  system/etc/init/servicemanager.recovery.rc
+eedc1ca814f5b9f6121066d1897b7a9706a17f90252d377642f953f123ff760e  system/etc/vintf/manifest.xml
+eedc1ca814f5b9f6121066d1897b7a9706a17f90252d377642f953f123ff760e  system/etc/vintf/manifest/android.hardware.boot-service.mtk.xml
+eedc1ca814f5b9f6121066d1897b7a9706a17f90252d377642f953f123ff760e  system/etc/vintf/manifest/android.hardware.health-service.example.xml
+35a68dbf7f8d08195eb3afc5cd10814de4ad81604e18aae60e14ebc87a268442  vendor/etc/vintf/manifest.xml
+273620062fac0d98d4e8d7e27ccd32dddf324cc7c39379207c5a660d77610ede  init.recovery.mt6878.rc

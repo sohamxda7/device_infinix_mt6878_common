@@ -1,0 +1,27 @@
+# blockdev_allow.txt: reviewed baseline of the block-device references, risky words and embedded programs in the built recovery ramdisk.
+# Format: <path in the ramdisk, or zip!member, or zip!* for every member of that zip>  <kind>
+#   kind = a by-name partition | raw | dynamic            a /dev/block reference of that kind
+#        | word:persist | word:mknod | word:insmod ...    a risky word in a script-like file
+#        | elf | zip                                      an ELF or a zip inside a zip (none in the reference ramdisk)
+#        | *                                              anything (SELinux label tables: regular expressions, no I/O)
+# Every non-ELF file of the ramdisk is scanned, whatever its name. Anything not listed here (and not a /dev/block/mapper, loop or dm node)
+# fails the BLOCKDEV check of tools/check_frag1.py. These are the references of the release-1 ramdisk; review a new line like a code change.
+sbin/foxstart.sh boot
+sbin/foxstart.sh system
+sbin/foxstart.sh vendor
+sbin/foxstart.sh product
+FFiles/OF_Del_Survival/OF_Del_Survival.zip!* system
+FFiles/Tools/system_sar_mount/system_sar_mount.zip!* system
+FFiles/OF_avb20/OF_avb20.sh raw
+FFiles/OF_avb20/OF_avb20.sh boot
+system/etc/init/lpdumpd.rc dynamic
+# OrangeFox's own helper scripts delete OrangeFox files in /persist (original behaviour, kept; they are not run by this recovery's flows)
+FFiles/OF_DelFiles/OF_DelFiles.zip!* word:persist
+FFiles/OF_reset/OF_reset.zip!* word:persist
+FFiles/fox_fix_date word:persist
+sbin/fix_date word:persist
+sbin/mmgui word:mknod
+# SELinux label tables
+file_contexts *
+file_contexts.bin *
+plat_file_contexts *
