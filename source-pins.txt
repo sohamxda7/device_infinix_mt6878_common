@@ -1,0 +1,84 @@
+# source-pins.txt (COMMON repo device_infinix_mt6878-common): the OrangeFox / AOSP source state of the reference build, shared by every
+# device of this family (the OrangeFox source is one). Verify only; nothing here is a build input. The per-device
+# state is the COMMON_COMMIT line of each device repo's device.conf.
+#
+# Lines of the form "<path> <40-hex commit>" are checked by tools/build.sh (in this common repo) and by the README loop, against
+# `git -C <path> rev-parse HEAD`. Run the loop from the OrangeFox source root AFTER the sync (see README, "Source pins").
+# tools/build.sh REFUSES to build when ANY pinned project differs (every "<path> <commit>" line is critical), when .repo/manifests is not at
+# manifest-repo-commit, when a file-pin differs, when a project other than the four dirty-baseline ones has local changes, or when the full list of
+# `repo manifest -r --suppress-upstream-revision` differs from source-pins-all.txt (about 640 projects; generated once on the reference tree, see the README,
+# "Source pins"). It needs the `repo` tool and source-pins-all.txt and stops without them (fail closed). --ignore-pins goes on, and the build record then says
+# PINS_CRITICAL_BAD=1 (the image does not match the reference build). Lines starting with '#' and KEY=value lines are information, except the
+# "dirty-baseline" and "file-pin" lines and manifest-repo-commit (read by tools/build.sh).
+#
+# A pin that differs means the upstream branch has moved since the reference build. The manifest names branches, not
+# commits, and orangefox_sync.sh does init, sync and patching in one run, so a different tip cannot be pinned through
+# the script alone, and `repo sync -d` would only detach at the same moved tip. An exact recreation is a manual job:
+# `git -C <path> fetch origin <commit> && git -C <path> checkout <commit>` for each differing project, done before the
+# sync patches are applied to that project (system/core, build/make, system/vold and vendor/twrp are patched by the sync script). Otherwise use
+# --ignore-pins and accept an image that is not the reference.
+
+# 1. The OrangeFox sync repository and how it was used
+sync-repo=https://gitlab.com/OrangeFox/sync
+sync-repo-commit=361607de14684e0b32f5c691d17a2b9d67e683f0
+sync-command=cd sync && ./orangefox_sync.sh --branch 14.1 --path /absolute/path/to/fox_14.1   (must run from inside the sync directory: the script uses $PWD)
+# The sync script runs `repo init` of the nebrassy twrp-14 minimal manifest (branch twrp-14, commit below, 2025-02-09),
+# whose default revision is the AOSP tag below, then `repo sync`, then applies four sync patches.
+manifest-repo=https://github.com/nebrassy/platform_manifest_twrp_aosp
+manifest-repo-commit=49f2d6950edd2dc87c213636a8a680ca5c97e52c
+aosp-tag=refs/tags/android-14.0.0_r67
+# Baseline after the sync: `repo diff 2>/dev/null | sha256sum` (run in the source root) should print this value; if it differs while all pins match, the pins win.
+repo-diff-sha256=e62f4e0b0b7cfa5f79d494c32b0c42176fcc8498bef45c78ea25a4c28283a7e3
+
+# 2. The four OrangeFox projects that the sync script clones from moving branches
+bootable/recovery 1d941746141f319e931c7b291fbb0f789f6f5a55
+vendor/recovery 1998cfcaca9bb247ea20d587e565676faa281de9
+system/update_engine b349620d3e863365cb480db1dc1e4e7a5c19b637
+external/se_omapi 9ea6e4a9ecfe04ffb82767d7cbcab3e8dc6295af
+
+# 3. Manifest projects that are on moving branches (nebrassy android-14, LineageOS lineage-21.0, TeamWin, ...).
+#    The other ~630 manifest projects are at the immutable AOSP tag above.
+build/make 506df226dd003a364916b6b3ee1eb3bf9064f97f
+build/soong e2019eccded351c937fc07d0993d3d4bd66fbe22
+cts 06e31e2f4ace8e0a112b15366545438e29f906b6
+device/qcom/common 2cf934339972feb6f711e5ad182b82157269c7f3
+device/qcom/twrp-common a1ddf454a1e0db353360de3a84b0ab431164f7c1
+external/bash e394fc5f5f254fd9b7a16306a84c19d9d9ae886f
+external/icu ac1ccb521023c03a2dcc4b8be4dd4dc15d7224b4
+external/libchrome 2fe551e19b2b9c8ec647bfabd8da4a3cf048fa7c
+external/libncurses 0ad6497d4121ab2dc2fa8bf61f74cdfc897d58b5
+external/libxml2 ee09a0753c6c327d93f61bf70bc5e378d003d6e5
+external/nano 30d82ca6c13e675e9dea93bccd931daf1c8e9509
+external/ntfs-3g 7471d6403640f1cd0878cc2c87279571a497bcb7
+external/python3 f354c1f20ec9e8a44353acdf0f2d9151dfdeb860
+external/sqlite c6a5d80ebdbbfbfe593a71de67d66caa3122cd4d
+hardware/interfaces a155fffda456a650c3b89c5d13092172446782a8
+hardware/qcom-caf/bootctrl 581fb573e1e26168f7fd56f5ad84ce75d92fe623
+prebuilts/tools-lineage 10b65c9a4181390c2258a8c4f947e31f649b6756
+system/core e0d64d1f938a62371189d65663bf59708538ee7d
+system/extras a2dd28081e2113cd7cd64dc55feeb463b04c2fd3
+system/libhidl ec0019a962dee742a63d3d276ba511af6b12c62f
+system/security f231a6d15a637b8599e283cc12be4f4da02be531
+system/vold b865130d263a84d86440f6b8b9e1f08c6938d6a5
+vendor/qcom/opensource/commonsys-intf/display bfd8bbc7536d4a06cb4f541a70e029060a0c7e90
+vendor/qcom/opensource/interfaces 4ec046ad5f7402b07f673df1afe941e8466a9bb1
+vendor/qcom/opensource/vibrator b8de11976adfc335a2c2981605a40a5e1062ea4a
+vendor/twrp c699fc6adfdeea786fd63626d8232a0f63dcc039
+external/magisk-prebuilt 1e91763f0e216c2a674d018811967e0837b27e0e
+external/lptools c8be7de57b80eab61a6f94ec86464a01fb9056f2
+
+# 3b. Prebuilt binary that FOX_USE_DMSETUP=1 ships into the ramdisk. vendor/recovery is pinned above, so the commit pins the
+#     file; this line makes it checkable and keeps the risk visible: the file is UPX-packed (static aarch64 ELF, 261768 bytes), so it cannot
+#     be inspected statically (no strings, no version), and its origin is a third-party repo without a recorded commit or version
+#     (michael42/dmcrypt-static-android, per vendor/recovery/Files/fox_vendor_prebuilts_repos.txt:7). Format Data with it is UNPROVEN on a phone.
+#     tools/build.sh reads "file-pin" lines from the source root as CRITICAL pins (refused unless --ignore-pins).
+file-pin vendor/recovery/prebuilt/arm64/dmsetup 2269e2428d1031aa0e7fda984e850d14ea92a9643888e9776a6e257ed4d2b35e
+
+# 4. Local changes the OrangeFox sync patches leave in four projects: sha256 of the canonical diff after the sync, before
+#    tools/build.sh applies its own patches. It does not depend on the user's git config:
+#      git -C <path> diff --full-index --no-color --no-ext-diff --no-textconv --no-renames -U3 --diff-algorithm=myers --src-prefix=a/ --dst-prefix=b/ | sha256sum
+#    tools/build.sh refuses to build if the diff of these projects is different (--ignore-pins: warning only).
+dirty-baseline system/core d8478a03ca08730250441ff353085df916b9126417bd4026ee3e5053bdcb844c
+dirty-baseline build/make b87a4985e9d743665322ed5bb13a358ea70c744e35e4d3e9acacfca644bc779a
+dirty-baseline system/vold caa3d8baa04b8a900fd870f376da7be6e1ace751c6d292846b596e12b6a519d3
+dirty-baseline vendor/twrp fbaef6523871e323a414c079468a8b9da98868f3ad06ec8937b4882aa9b4e2f3
