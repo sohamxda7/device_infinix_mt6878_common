@@ -17,6 +17,7 @@
 #   IDENTITY   prop.default ro.product.{system,vendor,odm}.device == the product of the device being built
 #   TOKENS     reboot.xml: both "Switch to slot" items carry NO_SLOT_SWITCH; install.xml: both tw_is_slot_part conditions carry NO_BOTH_SLOTS
 #              and none keeps the original value 1
+#              install.xml: the "Install Ramdisk" button's tw_has_repack_tools condition carries NO_REPACK_BTN (once), the other two keep value 1
 #   D5ZIPS     the four protected-partition FFiles zips (OF_DelFRP, OF_verity_crypt, OF_avb10, OF_avb20) are absent
 #   STUB       system/bin/update_engine_sideload is the refusing stub
 #   PATCH0003  the recovery binary carries the three markers of patch 0003 and no FRP-addon constant
@@ -617,6 +618,10 @@ def check(cpio_bytes, product, safety_text, allow_text, persist_pins, spl, relea
         n_orig = ins.count('var1="tw_is_slot_part" var2="1"')
         add("TOKENS", n_tok == 2 and n_orig == 0, "install.xml: both flash-to-both-slots conditions carry NO_BOTH_SLOTS" if (n_tok == 2 and n_orig == 0)
             else "install.xml: %d NO_BOTH_SLOTS tokens (want 2), %d original conditions left (want 0)" % (n_tok, n_orig))
+        n_rtok = ins.count('var1="tw_has_repack_tools" var2="NO_REPACK_BTN"')
+        n_rorig = ins.count('var1="tw_has_repack_tools" var2="1"')
+        add("TOKENS", n_rtok == 1 and n_rorig == 2, "install.xml: the Install Ramdisk button carries NO_REPACK_BTN (the two other repack-tools conditions stay)" if (n_rtok == 1 and n_rorig == 2)
+            else "install.xml: %d NO_REPACK_BTN tokens (want 1), %d tw_has_repack_tools=1 conditions (want 2)" % (n_rtok, n_rorig))
 
     # ---- D5ZIPS
     left = [z for z in D5_ZIPS if "FFiles/%s/%s.zip" % (z, z) in files]

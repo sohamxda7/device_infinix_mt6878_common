@@ -335,6 +335,10 @@ BOARD_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy
 #    tw_is_slot_part=1 (install.xml:477,487). The two conditions get an impossible value (token NO_BOTH_SLOTS), so the box
 #    is never shown and tw_flash_both_slots stays 0 (data.cpp:1494). /boot, /init_boot and /vendor_boot are slotselect
 #    entries (twrp.flags), so without this sed the box WOULD appear. Patch 0003 additionally forces the flag to 0 in C++.
+#  - install.xml (Install Image page): the "Install Ramdisk" button ({@img_advanced}, flash_image_confirm) opens flash_image_ab (repack of the
+#    recovery ramdisk or kernel). It is shown only when tw_has_boot_slots=1 and tw_has_repack_tools=1. Its tw_has_repack_tools condition gets an
+#    impossible value (token NO_REPACK_BTN), so the button is never shown. The same condition on the two other pages (install.xml:60, :231)
+#    stays. Layout text only, no C++; patch 0003 still refuses a repack in C++. The Install Image list itself is not touched.
 #  - FFiles zips OF_DelFRP.zip (writes frp), OF_verity_crypt.zip (boot, dtbo), OF_avb10.zip and
 #    OF_avb20.zip (boot) are removed from the ramdisk: they write protected or boot partitions when run by hand
 #    from the file browser. The other FFiles zips stay (OF_avb20.sh, a script no code runs, stays too).
@@ -387,5 +391,12 @@ BOARD_RECOVERY_IMAGE_PREPARE = \
       $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml && \
     grep -c 'var1="tw_is_slot_part" var2="NO_BOTH_SLOTS"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 2 && \
     ! grep -q 'var1="tw_is_slot_part" var2="1"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml && \
+    ( grep -c 'var1="tw_has_repack_tools" var2="1"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 3 || \
+      grep -c 'var1="tw_has_repack_tools" var2="NO_REPACK_BTN"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 1 ) && \
+    sed -i \
+      -e '/{@img_advanced}/,/<\/button>/s/var1="tw_has_repack_tools" var2="1"/var1="tw_has_repack_tools" var2="NO_REPACK_BTN"/' \
+      $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml && \
+    grep -c 'var1="tw_has_repack_tools" var2="NO_REPACK_BTN"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 1 && \
+    grep -c 'var1="tw_has_repack_tools" var2="1"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 2 && \
     $(OFOX_D5_RM) \
     true
