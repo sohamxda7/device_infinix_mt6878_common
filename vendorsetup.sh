@@ -37,6 +37,14 @@ export OF_NO_REFLASH_CURRENT_ORANGEFOX=1   # fox_14.1: hides the two reflash ite
 # OF_USE_DMCTL is in the unset guard below (FOX_USE_DMSETUP itself must NOT be unset).
 export FOX_USE_DMSETUP=1
 
+# Original OrangeFox option, read from the ENVIRONMENT at orangefox.mk:517-520 (-DOF_UNBIND_SDCARD_F2FS="1").
+# It only adds `umount -f /sdcard /data` before the dm step of the f2fs Data format (partition.cpp:2696-2705, inside
+# `if (Mount_Point == "/data")`), `umount /sdcard` before the Data repair (:2061-2065) and an ext-only umount (:2406-2412).
+# Return values are ignored, nothing is written and no process is killed. NOT expected to fix "Format Data: In use by the
+# system": the holder of userdata seen on the Note 50s is not known to be a mount this umount can reach. Kept as the
+# customary companion of FOX_USE_DMSETUP; Format Data stays a known issue until a phone shows otherwise.
+export OF_UNBIND_SDCARD_F2FS=1
+
 # Hide Reboot > Fastboot (userspace fastbootd) in the GUI. Original OrangeFox option: orangefox.mk:878-881
 # -DOF_NO_REBOOT_FASTBOOT, data.cpp:1113-1116 (tw_fastboot_mode=0, ro.fastbootd.available=0).
 # Reboot > Bootloader (the phone's normal bootloader fastboot) stays. `adb reboot fastboot` still reaches
