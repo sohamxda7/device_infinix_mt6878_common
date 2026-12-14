@@ -342,6 +342,8 @@ BOARD_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy
 #  - FFiles zips OF_DelFRP.zip (writes frp), OF_verity_crypt.zip (boot, dtbo), OF_avb10.zip and
 #    OF_avb20.zip (boot) are removed from the ramdisk: they write protected or boot partitions when run by hand
 #    from the file browser. The other FFiles zips stay (OF_avb20.sh, a script no code runs, stays too).
+#    The three folders OF_DelFRP, OF_verity_crypt and OF_avb10 are empty after that and are removed too (rmdir fails if one is not empty);
+#    OF_avb20 stays, it still holds OF_avb20.sh.
 #  - One image for both slots (release 2): no slot letter is baked in; slotselect picks the running slot at
 #    run time. Every layout sed is guarded: the build fails if the expected number of matches is not found
 #    before, or if an original condition is left after (a changed upstream layout must not pass silently);
@@ -355,6 +357,11 @@ OFOX_D5_RM = $(foreach z,$(OFOX_D5_ZIPS),\
     test -f $(TARGET_RECOVERY_ROOT_OUT)/FFiles/$(z)/$(z).zip && \
     rm -f $(TARGET_RECOVERY_ROOT_OUT)/FFiles/$(z)/$(z).zip && \
     ! test -e $(TARGET_RECOVERY_ROOT_OUT)/FFiles/$(z)/$(z).zip && )
+OFOX_D5_DIRS := OF_DelFRP OF_verity_crypt OF_avb10
+OFOX_D5_RMDIR = $(foreach z,$(OFOX_D5_DIRS),\
+    test -d $(TARGET_RECOVERY_ROOT_OUT)/FFiles/$(z) && \
+    rmdir $(TARGET_RECOVERY_ROOT_OUT)/FFiles/$(z) && \
+    ! test -e $(TARGET_RECOVERY_ROOT_OUT)/FFiles/$(z) && )
 BOARD_RECOVERY_IMAGE_PREPARE = \
     test $(OFOX_MK_PARSED)x = 1x && \
     $(foreach v,$(OFOX_FORBIDDEN_VARS),test -z '$(strip $($(v)))' && ) \
@@ -399,4 +406,5 @@ BOARD_RECOVERY_IMAGE_PREPARE = \
     grep -c 'var1="tw_has_repack_tools" var2="NO_REPACK_BTN"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 1 && \
     grep -c 'var1="tw_has_repack_tools" var2="1"' $(TARGET_RECOVERY_ROOT_OUT)/twres/pages/install.xml | grep -qx 2 && \
     $(OFOX_D5_RM) \
+    $(OFOX_D5_RMDIR) \
     true

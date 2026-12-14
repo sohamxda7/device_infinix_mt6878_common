@@ -19,6 +19,7 @@
 #              and none keeps the original value 1
 #              install.xml: the "Install Ramdisk" button's tw_has_repack_tools condition carries NO_REPACK_BTN (once), the other two keep value 1
 #   D5ZIPS     the four protected-partition FFiles zips (OF_DelFRP, OF_verity_crypt, OF_avb10, OF_avb20) are absent
+#   D5DIRS     the three emptied FFiles folders (OF_DelFRP, OF_verity_crypt, OF_avb10) are absent (OF_avb20 stays, it holds OF_avb20.sh)
 #   STUB       system/bin/update_engine_sideload is the refusing stub
 #   PATCH0003  the recovery binary carries the three markers of patch 0003 and no FRP-addon constant
 #   NOTOOLS    no lptools file in the ramdisk
@@ -48,6 +49,7 @@ import zipfile
 # (the tree's self-test greps every file for it).
 PLACEHOLDERS = ("@" + "SLOT", "X6870" + "_" + "SLOT")
 D5_ZIPS = ["OF_DelFRP", "OF_verity_crypt", "OF_avb10", "OF_avb20"]
+D5_DIRS = ["OF_DelFRP", "OF_verity_crypt", "OF_avb10"]   # the FFiles folders that are removed with their zip (OF_avb20 keeps OF_avb20.sh)
 MARKERS = [b"x6870_no_repack=", b"x6870_no_reflash=", b"tw_flash_both_slots ignored"]   # patch 0003 (keys are fixed gate markers)
 FORBIDDEN_IN_BINARY = [b"enable_frp_addon", b"by-name/frp"]
 LPTOOLS = {"lpmake", "lpadd", "lpflash", "lpunpack", "lpresize", "lpremove", "lpclear", "lpdump"}
@@ -626,6 +628,8 @@ def check(cpio_bytes, product, safety_text, allow_text, persist_pins, spl, relea
     # ---- D5ZIPS
     left = [z for z in D5_ZIPS if "FFiles/%s/%s.zip" % (z, z) in files]
     add("D5ZIPS", not left, "the four protected-partition FFiles zips are absent" if not left else "still present: %s" % ", ".join(left))
+    gone = [z for z in D5_DIRS if any(n == "FFiles/" + z or n.startswith("FFiles/%s/" % z) for n in files)]
+    add("D5DIRS", not gone, "the three emptied FFiles folders are absent" if not gone else "still present: %s" % ", ".join(gone))
 
     # ---- STUB
     stub = files.get("system/bin/update_engine_sideload")
