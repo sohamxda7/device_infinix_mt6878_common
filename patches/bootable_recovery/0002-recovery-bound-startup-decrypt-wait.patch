@@ -1,0 +1,60 @@
+recovery: bound the start-up wait for the TEE before the automatic Decrypt_Data
+
+Apply from the OrangeFox source root: patch -p1 -d bootable/recovery < this-file
+SPDX-License-Identifier: GPL-3.0-or-later
+The patched file partitionmanager.cpp belongs to TWRP/OrangeFox (GPL-3.0-or-later); this patch is a derivative of it.
+
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index 13411bb..95cfdc5 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -103,6 +103,8 @@ extern "C" {
+ #ifdef TW_INCLUDE_CRYPTO
+ //#include "crypto/fde/cryptfs.h"
+ #include "gui/rapidxml.hpp"
++#include <android/binder_auto_utils.h>	// x6870_h781: start-up TEE check below
++#include <android/binder_manager.h>
+ #ifdef TW_INCLUDE_FBE
+ #include "Decrypt.h"
+ #ifdef TW_INCLUDE_FBE_METADATA_DECRYPT
+@@ -676,11 +678,40 @@ int TWPartitionManager::Write_Fstab(void) {
+ 	return true;
+ }
+ 
++#ifdef TW_INCLUDE_CRYPTO
++// x6870_h781: bounded start-up wait for the TEE stack. Decrypt_Data() runs on the main
++// thread before the GUI is loaded and its first vold step (Keystore.cpp waitForService keystore2) never
++// times out, so a dead TEE leaves the phone on the splash for ever. Every test below is non-blocking:
++// servicemanager.ready first (libbinder's defaultServiceManager() waits for it with no limit), then the
++// KeyMint HAL service running (init), then keystore2 registered (checkService, not waitFor; keystore2
++// registers only after it has connected to KeyMint). The Trustonic daemon property is NOT used.
++static bool Startup_Tee_Usable() {
++	if (android::base::GetProperty("servicemanager.ready", "") != "true")
++		return false;
++	if (android::base::GetProperty("init.svc.vendor.keymint-trustonic", "") != "running")
++		return false;
++	::ndk::SpAIBinder ks2(AServiceManager_checkService("android.system.keystore2.IKeystoreService/default"));
++	return ks2.get() != nullptr;
++}
++#endif
++
+ void TWPartitionManager::Decrypt_Data() {
+ 	#ifdef TW_INCLUDE_CRYPTO
+ 	TWPartition* Decrypt_Data = Find_Partition_By_Path("/data");
+ 	if (Decrypt_Data && Decrypt_Data->Is_Encrypted && !Decrypt_Data->Is_Decrypted) {
+ 		Set_Crypto_State();
++		// x6870_h781: wait up to 60 s for the TEE, else skip this automatic start-up
++		// decrypt (nothing is mounted or written; LOGINFO only, never LOGERR/gui_err before the GUI loads).
++		// To retry, restart recovery (the GUI decrypt page cannot do the metadata step).
++		LOGINFO("Start-up decrypt: waiting up to 60 s for the TEE (servicemanager, keymint, keystore2)\n");
++		bool tee_ok = false;
++		for (int i = 0; i < 600 && !(tee_ok = Startup_Tee_Usable()); i++)	// 600 x 100 ms
++			usleep(100000);
++		if (!tee_ok) {
++			LOGINFO("Start-up decrypt SKIPPED: TEE not usable after 60 s\n");
++			return;
++		}
++		LOGINFO("Start-up decrypt: TEE usable, continuing\n");
+ 		TWPartition* Key_Directory_Partition = Find_Partition_By_Path(Decrypt_Data->Key_Directory);
+ 		if (Key_Directory_Partition != nullptr)
+ 			if (!Key_Directory_Partition->Is_Mounted())

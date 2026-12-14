@@ -1,0 +1,29 @@
+recovery: clear the BCB early instead of writing boot-recovery back
+
+Apply from the OrangeFox source root: patch -p1 -d bootable/recovery < this-file
+SPDX-License-Identifier: Apache-2.0
+The patched file install/get_args.cpp derives from AOSP recovery (Apache-2.0); the OrangeFox copy carries no licence header of its own.
+The rest of bootable/recovery is GPL-3.0-or-later (TWRP/OrangeFox).
+
+--- a/install/get_args.cpp
++++ b/install/get_args.cpp
+@@ -53,12 +53,13 @@
+     }
+   }
+ 
+-  // Write the arguments (excluding the filename in args[0]) back into the
+-  // bootloader control block. So the device will always boot into recovery to
+-  // finish the pending work, until finish_recovery() is called.
+-  std::vector<std::string> options(args.cbegin() + 1, args.cend());
+-  if (!update_bootloader_message(options, &err)) {
+-    LOG(ERROR) << "Failed to set BCB message: " << err;
++  // x6870_h781: do not write "boot-recovery" back into the BCB here. The arguments
++  // are already captured in `args`/`boot_command`/`stage`, and TWRP/OrangeFox clears the BCB in
++  // main() (Clear_Bootloader_Message) before any queued work runs, so the write never protected
++  // pending work. It only created a sticky window in which a hang or crash reboots back into
++  // recovery (lk honours the BCB before its fastboot test). Clear the BCB now instead.
++  if (!clear_bootloader_message(&err)) {
++    LOG(ERROR) << "Failed to clear BCB message: " << err;
+   }
+ 
+   // Finally, if no arguments were specified, check whether we should boot

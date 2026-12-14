@@ -1,0 +1,32 @@
+fs_mgr: never run fsck on /data from recovery
+
+Apply from the OrangeFox source root: patch -p1 -d system < this-file   (the diff paths start with core/, i.e. project system/core)
+SPDX-License-Identifier: Apache-2.0
+The patched file fs_mgr.cpp is AOSP (Apache-2.0).
+Note: hunk 1 (check_fs skip for /data) is belt and braces; only hunk 2 (the preventative-fsck flag) is known to act. Whether hunk 1 is needed is UNPROVEN; it is harmless.
+
+--- a/core/fs_mgr/fs_mgr.cpp
++++ b/core/fs_mgr/fs_mgr.cpp
+@@ -185,6 +185,13 @@
+ 
+ static void check_fs(const std::string& blk_device, const std::string& fs_type,
+                      const std::string& target, int* fs_stat) {
++    // x6870_h781: never fsck /data from recovery automatically.
++    // The GUI Repair/Check button does not go through fs_mgr, so it is unaffected.
++    if (target == "/data") {
++        LINFO << "Not running fsck on " << target << " (disabled in this recovery)";
++        return;
++    }
++
+     int status;
+     int ret;
+     long tmpmnt_flags = MS_NOATIME | MS_NOEXEC | MS_NOSUID;
+@@ -708,6 +715,8 @@
+ //
+ static bool check_if_preventative_fsck_needed(const FstabEntry& entry) {
+     const char* flag_file = "/metadata/vold/preventative_fsck";
++    // x6870_h781: never trigger fsck on /data and never write the flag file from recovery.
++    if (entry.mount_point == "/data") return false;
+     if (entry.mount_point != "/data") return false;
+ 
+     // Don't error check - both default to empty string, which is OK

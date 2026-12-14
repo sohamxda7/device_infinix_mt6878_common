@@ -1,0 +1,68 @@
+recovery: no OrangeFox path writes the other vendor_boot/boot slot
+
+Apply from the OrangeFox source root: patch -p1 -d bootable/recovery < this-file
+SPDX-License-Identifier: GPL-3.0-or-later
+The patched files (partitionmanager.cpp, twrpRepacker.cpp, gui/action.cpp) belong to TWRP/OrangeFox (GPL-3.0-or-later); this patch is a derivative of them.
+Classification: CUSTOM.
+
+With twrp.flags "/vendor_boot" slotselect, upstream code can write the other slot or both slots:
+  P1 the "Install Recovery Ramdisk" list entry, P2 repackimage (ramdisk: both slots; every type leaves the slot override flipped),
+  P4 Flash_Current_Twrp (dd active -> other; auto-reflash after a zip, reflashtwrp button, ORS/.foxs), P3 tw_flash_both_slots.
+This patch: hides the list entry on a slot-select partition; makes Repack_Image_And_Flash refuse on a slot-select partition;
+makes Flash_Current_Twrp return false at once; forces tw_flash_both_slots to 0 in flashimage. Install Image and Restore of the
+active slot are unchanged. Signatures and call graph are unchanged.
+
+
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -3031,7 +3031,8 @@
+ 			#endif
+ 
+ 			TWPartition* boot = Find_Partition_By_Path(dest_partition);
+-			if (boot) {
++			// mt6878-common: never offer the repack flash on a slotselect partition (it writes both slots)
++			if (boot && !boot->Is_SlotSelect()) {
+ 				// Allow flashing kernels and ramdisks
+ 				struct PartitionList repack_ramdisk;
+ 				repack_ramdisk.Display_Name = gui_lookup("install_twrp_ramdisk", "Install Recovery Ramdisk");
+--- a/twrpRepacker.cpp
++++ b/twrpRepacker.cpp
+@@ -170,6 +170,12 @@
+ 		gui_msg(Msg(msg::kError, "unable_to_locate=Unable to locate {1}.")(dest_partition.c_str()));
+ 		return false;
+ 	}
++	// mt6878-common: repacking a slotselect partition writes the other slot too (and leaves the slot override flipped): refuse
++	if (part->Is_SlotSelect()) {
++		LOGINFO("Repack refused: %s is a slot-select partition (this recovery never writes the other slot)\n", dest_partition.c_str());
++		gui_msg(Msg(msg::kError, "x6870_no_repack=Repacking {1} is disabled on this device: it would write the other slot. Use Install Image instead.")(dest_partition.c_str()));
++		return false;
++	}
+ 	if (!Backup_Image_For_Repack(part, REPACK_ORIG_DIR, Repack_Options.Backup_First, gui_lookup("repack", "Repack")))
+ 		return false;
+ 	DataManager::SetProgress(.25);
+@@ -322,6 +328,10 @@
+ }
+ 
+ bool twrpRepacker::Flash_Current_Twrp() {
++	// mt6878-common: copying the running recovery to the other slot is disabled (no path may write the other slot)
++	LOGINFO("Flash_Current_Twrp refused: this recovery never writes the other slot\n");
++	gui_msg(Msg(msg::kError, "x6870_no_reflash=Reflashing the recovery to the other slot is disabled on this device."));
++	return false;
+ #ifndef OF_RECOVERY_AB_FULL_REFLASH_RAMDISK
+ 	// A/B with dedicated recovery partition
+ 	std::string slot = android::base::GetProperty("ro.boot.slot_suffix", "");
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -2386,6 +2386,12 @@
+ 	string mount_point = pos != string::npos ? target.substr(0, pos) : "";
+ 	TWPartition* t_part = PartitionManager.Find_Partition_By_Path(mount_point);
+ 	bool flash_in_both_slots = DataManager::GetIntValue("tw_flash_both_slots") ? true : false;
++	if (flash_in_both_slots) {
++		// mt6878-common: flash to both slots is disabled; only the active slot is written (also against ORS "set tw_flash_both_slots 1")
++		LOGINFO("tw_flash_both_slots ignored: this recovery flashes the active slot only\n");
++		DataManager::SetValue("tw_flash_both_slots", 0);
++		flash_in_both_slots = false;
++	}
+ 
+ 	if (t_part != NULL && (flash_in_both_slots && t_part->SlotSelect))
+ 	{
