@@ -1,0 +1,73 @@
+# recovery.fstab — Infinix MT6878 phones (common; byte-equal on both analysed MT6878 phones) — OrangeFox fox_14.1
+# ---------------------------------------------------------------------------
+# AOSP fstab v2, 5 columns: <src> <mount_point> <type> <mount_flags> <fsmgr_flags>
+# Every fs type and the verbatim /data line are taken from the device's own stock first-stage fstab.
+# TWRP-only UI/backup/flash flags live in recovery/root/system/etc/twrp.flags, NOT here.
+#
+# SAFETY (verified vs TWRP/OFOX partition.cpp): a partition that is absent from EVERY fstab file gets no
+# TWPartition object, so no GUI Wipe / Backup / Restore / Install-Image object exists for it, EXCEPT
+# /super, which the recovery adds itself. It is NOT "unreachable": zips, a root shell and ADB can still
+# reach any block device. /persist and /dtbo are absent from this file AND twrp.flags
+# (a /persist entry makes OrangeFox write .foxs/.fsec). /boot, /init_boot and /vendor_boot are NOT in this
+# file: they are slotselect entries in twrp.flags only (release 2, one image for both slots; the other-slot
+# write paths of /vendor_boot are closed by patch 0003).
+# Therefore the sensitive partitions
+#   imei nvram nvdata nvcfg protect1 protect2 persist proinfo frp seccfg efuse
+#   otp tee1 tee2 modem md1* proinfo sec prodnv tranfs tkv ...
+# ARE DELIBERATELY NOT LISTED. Never add them here. (IMEI/NVRAM protection.)
+#
+# WARNING: /data and /metadata MUST keep their stock fs type (f2fs). A wrong fs
+# type here permanently wipes encrypted userdata on Format.
+# /metadata is f2fs: do not change it to ext4 (a wrong fs type here caused data loss in an earlier tree).
+# ---------------------------------------------------------------------------
+
+# --- Dynamic (super) partitions: read-only, AVB-chained, slot-selected -------
+# erofs is the real on-device superblock type; ext4 kept as fs_mgr fallback,
+# mirroring stock. TWRP maps these from super via the `logical` flag.
+system       /system       erofs  ro  wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system       /system       ext4   ro  wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system_ext   /system_ext   erofs  ro  wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system_ext   /system_ext   ext4   ro  wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+vendor       /vendor       erofs  ro  wait,slotselect,logical,first_stage_mount,avb
+vendor       /vendor       ext4   ro  wait,slotselect,logical,first_stage_mount,avb
+product      /product      erofs  ro  wait,slotselect,logical,first_stage_mount,avb
+product      /product      ext4   ro  wait,slotselect,logical,first_stage_mount,avb
+odm          /odm          erofs  ro  wait,slotselect,logical,first_stage_mount,avb
+odm          /odm          ext4   ro  wait,slotselect,logical,first_stage_mount,avb
+vendor_dlkm  /vendor_dlkm  erofs  ro  wait,slotselect,logical,first_stage_mount,avb
+vendor_dlkm  /vendor_dlkm  ext4   ro  wait,slotselect,logical,first_stage_mount,avb
+odm_dlkm     /odm_dlkm     erofs  ro  wait,slotselect,logical,first_stage_mount,avb
+odm_dlkm     /odm_dlkm     ext4   ro  wait,slotselect,logical,first_stage_mount,avb
+system_dlkm  /system_dlkm  erofs  ro  wait,slotselect,logical,first_stage_mount,avb
+system_dlkm  /system_dlkm  ext4   ro  wait,slotselect,logical,first_stage_mount,avb
+
+# --- /metadata: f2fs. Holds the metadata-encryption key for /data; required to
+#     decrypt /data. f2fs is mandatory (NOT ext4, see WARNING above). ---------
+# `formattable` is deliberately not set: it would make /metadata appear in Advanced Wipe
+#     (partition.cpp:1089-1092), and wiping it destroys the /data key. Android uses its own vendor fstab.
+# `check` stays OUT: no fsck from the Android 14 f2fs-tools on the Android 16 file system.
+/dev/block/by-name/metadata  /metadata  f2fs  noatime,nosuid,nodev,discard  wait,first_stage_mount
+
+# --- /data: FBE v2 + metadata encryption. Mount options + fsmgr flags copied
+#     VERBATIM from the device's stock first-stage fstab, with ONE exception:
+#     `check` stays OUT (see patches/system_core): vold mounts /data through fs_mgr_do_mount, which runs
+#     fsck.f2fs -a when `check` is set. Every other flag is unchanged: fileencryption= and keydirectory=
+#     are what vold decrypts with. ---------
+/dev/block/by-name/userdata  /data  f2fs  noatime,nosuid,nodev,discard,noflush_merge,fsync_mode=nobarrier,reserve_root=134217,resgid=1065,inlinecrypt  wait,formattable,quota,latemount,resize,reservedsize=128m,checkpoint=fs,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,fsverity
+
+# --- /misc (BCB) — the sticky-BCB failsafe. A `boot-recovery` BCB is sticky on this device
+#     (the bootloader reads misc and never clears it). The recovery's main loop clears BCB[0:2048] on
+#     entry (twrp.cpp:622 Clear_Bootloader_Message), preserving the A/B slot metadata @2048 and VABC
+#     @32K, so a working recovery boot breaks the loop; a device WITHOUT /misc in the fstab cannot
+#     clear it (libbootloader_message finds misc through this file). `emmc` type = raw block (not a
+#     filesystem). twrp.flags gives /misc backup=0;flashimg=0;fsflags=ro (misc is BCB only).
+#     This is the ONE operational partition added beyond stock; all sensitive
+#     partitions remain absent (see header). ------------------------------------
+/dev/block/by-name/misc  /misc  emmc  defaults  defaults
+
+# --- USB-OTG ---------------------------------------------------------------------------------------
+# Mount point MUST be /usb_otg: OrangeFox's own auto-mount looks it up by that name
+# (partitionmanager.cpp:4931 Find_Partition_By_Path("usb_otg"); also :2157, :3483). Same sysfs prefix as the stock
+# vendor fstab line (xhci under 11201000.usb0). NEVER a /dev/block/sdX node: sda/sdb/sdc are the UFS LUs and an
+# OTG disk becomes sdd or later. No twrp.flags line for it (a block column there would replace the sysfs entry).
+/devices/platform/soc/11201000.usb0/11200000.xhci* /usb_otg auto defaults voldmanaged=usbotg:auto
